@@ -228,7 +228,9 @@ class DesktopController with TrayListener, WindowListener {
   @override
   void onWindowEvent(String eventName) {
     switch (eventName) {
-      case 'show' || 'restore':
+      // Развёрнутое окно возвращается из свёрнутого событием 'maximize',
+      // а не 'restore'.
+      case 'show' || 'restore' || 'maximize':
         _ref.read(windowShownProvider.notifier).set(true);
       case 'hide' || 'minimize':
         _ref.read(windowShownProvider.notifier).set(false);
