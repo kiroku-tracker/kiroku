@@ -344,7 +344,11 @@ class PlayerSession extends ChangeNotifier {
       if (!videoEnded) _nextHidden = false;
       _notify();
     }
-    final embedded = embeddedSession(_reports.values, now: now);
+    final embedded = embeddedSession(
+      _reports.values,
+      now: now,
+      episodeOf: catalog?.episodeOf,
+    );
     _marker.reportEmbedded(embedded);
     if (embedded == null) return;
     if (embedded.position > 0) started = true;

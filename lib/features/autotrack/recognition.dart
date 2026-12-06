@@ -8,6 +8,7 @@ class MediaSession {
     required this.position,
     required this.duration,
     this.documents = const [],
+    this.episode,
   });
 
   factory MediaSession.fromMap(Map<Object?, Object?> map) => MediaSession(
@@ -36,6 +37,9 @@ class MediaSession {
   final double duration;
 
   final List<({String name, String url})> documents;
+
+  /// Серия, которую знает сам Kiroku: у некоторых плееров её нет в адресе.
+  final int? episode;
 
   bool get playing => status == 4;
 
@@ -104,6 +108,7 @@ Recognized? recognizeYummy(MediaSession session) {
       );
     }
   }
+  episode ??= session.episode;
   return Recognized(
     title: cleanYummyTitle(session.title),
     shikimoriId: shikimoriId,

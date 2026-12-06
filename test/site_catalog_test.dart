@@ -50,4 +50,27 @@ void main() {
     expect(shortDubbing('Субтитры SubVost'), 'Субтитры SubVost');
     expect(shortPlayer('Плеер Kodik'), 'Kodik');
   });
+  test('серия по адресу видео', () {
+    YummyVideo video(int episode, String url) => YummyVideo(
+      episode: episode,
+      dubbing: 'AniLibria',
+      player: null,
+      siteDubbing: 'Озвучка AniLibria',
+      sitePlayer: 'Плеер Aksor',
+      url: url,
+    );
+    final catalog = SiteCatalog([
+      video(1, 'https://player.aksor.tv/video/fbcd65f7'),
+      video(2, 'https://player.aksor.tv/video/14e42fd6'),
+      video(1, '//alloha.yani.tv/?kp=104'),
+      video(2, '//alloha.yani.tv/?kp=104'),
+    ]);
+    expect(
+      catalog.episodeOf('https://player.aksor.tv/video/14e42fd6?autoplay=1'),
+      2,
+    );
+    expect(catalog.episodeOf('https://player.aksor.tv/video/fbcd65f7/'), 1);
+    expect(catalog.episodeOf('https://alloha.yani.tv/?kp=104'), isNull);
+    expect(catalog.episodeOf('https://player.aksor.tv/video/other'), isNull);
+  });
 }

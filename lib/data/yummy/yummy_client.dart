@@ -87,6 +87,7 @@ class YummyClient {
               player: playerKey('${video['iframe_url'] ?? ''}'),
               siteDubbing: '${(video['data'] as Map)['dubbing'] ?? ''}',
               sitePlayer: '${(video['data'] as Map)['player'] ?? ''}',
+              url: '${video['iframe_url'] ?? ''}',
             ),
     ];
   }
@@ -158,6 +159,7 @@ class YummyVideo {
     required this.player,
     this.siteDubbing = '',
     this.sitePlayer = '',
+    this.url = '',
   });
 
   final int episode;
@@ -169,4 +171,7 @@ class YummyVideo {
   final String siteDubbing;
 
   final String sitePlayer;
+
+  /// Адрес плеера с этой серией.
+  final String url;
 }

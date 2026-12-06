@@ -7,6 +7,14 @@ typedef SiteChoice = ({String? dubbing, String? player, int? episode});
 class SiteCatalog {
   SiteCatalog(List<YummyVideo> videos) {
     for (final video in videos) {
+      final key = _videoKey(video.url);
+      if (key != null) {
+        // Один адрес у разных серий: по нему серию не узнать.
+        final known = _byVideo[key];
+        _byVideo[key] = _byVideo.containsKey(key) && known != video.episode
+            ? null
+            : video.episode;
+      }
       if (video.siteDubbing.isEmpty || video.sitePlayer.isEmpty) continue;
       _episodes
           .putIfAbsent(video.siteDubbing, () => {})
@@ -16,6 +24,22 @@ class SiteCatalog {
   }
 
   final _episodes = <String, Map<String, Set<int>>>{};
+
+  final _byVideo = <String, int?>{};
+
+  /// Серия по адресу плеера: у Aksor номера серии в адресе нет.
+  int? episodeOf(String url) {
+    final key = _videoKey(url);
+    return key == null ? null : _byVideo[key];
+  }
+
+  /// Адрес видео без параметров: сайт и путь.
+  static String? _videoKey(String url) {
+    final uri = Uri.tryParse(url.startsWith('//') ? 'https:$url' : url);
+    if (uri == null || uri.host.isEmpty) return null;
+    final path = uri.path.replaceAll(RegExp(r'/+$'), '');
+    return path.isEmpty ? null : '${uri.host}$path';
+  }
 
   bool get isEmpty => _episodes.isEmpty;
 

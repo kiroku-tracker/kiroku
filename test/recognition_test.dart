@@ -82,4 +82,19 @@ void main() {
     expect(sameVideo(_session(), 1440), isTrue);
     expect(sameVideo(_session(urls: [_page]), null), isTrue);
   });
+  test('серию знает сам Kiroku', () {
+    final session = MediaSession(
+      app: 'kiroku',
+      title: _title,
+      status: 4,
+      position: 600,
+      duration: 1440,
+      documents: const [
+        (name: '', url: _page),
+        (name: '', url: 'https://player.aksor.tv/video/14e42fd6'),
+      ],
+      episode: 2,
+    );
+    expect(recognizeYummy(session)?.episode, 2);
+  });
 }

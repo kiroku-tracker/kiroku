@@ -131,4 +131,37 @@ void main() {
     expect(notifications.shown.single.title, 'Отмечена 4-я серия');
     expect(notifications.shown.single.silent, isTrue);
   });
+  test('двойник плеера Kiroku в Windows не шлёт уведомление', () async {
+    marker.reportEmbedded(MediaSession.fromMap(_watched('kiroku', 3)));
+    await snapshot([_watched('msedgewebview2.exe', 3)]);
+
+    expect(await marked(), [3]);
+    expect(notifications.shown, isEmpty);
+  });
+
+  test('серия Aksor в плеере Kiroku отмечается молча', () async {
+    // Номер тайтла по адресу страницы Kiroku уже узнавал раньше.
+    await container
+        .read(settingsRepositoryProvider)
+        .write('yummy.plamennaya-brigada-pozharnyh', '${_anime.id}');
+    final watched = MediaSession.fromMap(_watched('kiroku', 1));
+    marker.reportEmbedded(
+      MediaSession(
+        app: watched.app,
+        title: watched.title,
+        status: watched.status,
+        position: watched.position,
+        duration: watched.duration,
+        documents: [
+          (name: _title, url: _page),
+          (name: '', url: 'https://player.aksor.tv/video/14e42fd6'),
+        ],
+        episode: 2,
+      ),
+    );
+    await snapshot([]);
+
+    expect(await marked(), [2]);
+    expect(notifications.shown, isEmpty);
+  });
 }

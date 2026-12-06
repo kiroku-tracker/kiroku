@@ -103,9 +103,12 @@ const _playerHosts = ['alloha', 'kodik', 'iframeCVH'];
 }
 
 /// Сессия просмотра из сообщений страницы и фреймов.
+///
+/// [episodeOf] находит серию по адресу плеера, если в адресе её нет.
 MediaSession? embeddedSession(
   Iterable<FrameReport> reports, {
   required DateTime now,
+  int? Function(String frameUrl)? episodeOf,
 }) {
   final main = mainVideo(reports, now: now);
   if (main == null) return null;
@@ -120,5 +123,6 @@ MediaSession? embeddedSession(
       (name: page.title, url: page.url),
       (name: frame.title, url: frame.url),
     ],
+    episode: episodeOf?.call(frame.url),
   );
 }

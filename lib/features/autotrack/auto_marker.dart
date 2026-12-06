@@ -74,14 +74,21 @@ class AutoMarker {
     _embeddedAt = DateTime.now();
   }
 
+  static bool _ownPlayer(String app) {
+    final name = app.toLowerCase();
+    return name.contains('kiroku') || name.contains('msedgewebview2');
+  }
+
   Future<void> _onSnapshot(List raw) async {
     final prefs = await _ref.read(appPrefsProvider.future);
     if (!prefs.autoMark && !prefs.discord) return;
+    // Видео встроенного плеера Windows иногда показывает ещё и как
+    // программу msedgewebview2. Его учитывает сам плеер Kiroku.
     final sessions = [
       for (final item in raw)
         if (item is Map)
           if (MediaSession.fromMap(item) case final session
-              when !session.app.toLowerCase().contains('kiroku'))
+              when !_ownPlayer(session.app))
             session,
     ];
     final embedded = _embedded;
