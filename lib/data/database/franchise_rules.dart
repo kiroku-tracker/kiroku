@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'app_database.dart';
 import 'library_repository.dart';
 import 'watch_status.dart';
@@ -13,13 +15,38 @@ String? franchiseKeyOf(LibraryEntry entry, Anime anime) {
 
 bool isCustomFranchise(String key) => key.startsWith('custom:');
 
+/// Чем дополнительная часть приходится основной линии.
+enum ExtraRole {
+  /// Пересказ уже вышедшего: можно пропустить.
+  recap,
+
+  /// Побочная история: встаёт в порядок просмотра на своё место.
+  side,
+
+  /// Пародии, мини-серии, бонусы: место в порядке не важно.
+  bonus,
+}
+
 /// Порядок просмотра франшизы.
 class WatchOrder {
-  const WatchOrder({required this.main, required this.extra});
+  const WatchOrder({
+    required this.main,
+    required this.extra,
+    this.anchors = const {},
+    this.roles = const {},
+  });
 
   final List<Anime> main;
 
   final List<Anime> extra;
+
+  /// Дополнительная часть → часть основной линии, после которой её смотреть.
+  final Map<int, int> anchors;
+
+  /// Чем приходится каждая дополнительная часть.
+  final Map<int, ExtraRole> roles;
+
+  ExtraRole roleOf(int id) => roles[id] ?? ExtraRole.bonus;
 
   bool get isEmpty => main.isEmpty && extra.isEmpty;
 }
@@ -37,6 +64,8 @@ WatchOrder buildWatchOrder(
   final byId = {for (final part in visible) part.id: part};
 
   final derived = <int>{};
+  final recaps = <int>{};
+  final sides = <int>{};
   final chain = <int, Set<int>>{};
   final alternatives = <(int, int)>[];
   for (final relation in relations) {
@@ -46,6 +75,14 @@ WatchOrder buildWatchOrder(
       derived.add(relation.animeId);
     }
     if (!ids.contains(relation.relatedId)) continue;
+    switch (relation.relation) {
+      case 'full_story':
+        recaps.add(relation.animeId);
+      case 'summary':
+        recaps.add(relation.relatedId);
+      case 'side_story':
+        sides.add(relation.relatedId);
+    }
     if (relation.relation == 'sequel' || relation.relation == 'prequel') {
       chain.putIfAbsent(relation.animeId, () => {}).add(relation.relatedId);
       chain.putIfAbsent(relation.relatedId, () => {}).add(relation.animeId);
@@ -102,17 +139,102 @@ WatchOrder buildWatchOrder(
     ]);
   }
   if (main.isEmpty) main.addAll(ids);
+  // Пересказ стоит в цепочке продолжений, но шагом сюжета не считается.
+  final retold = {
+    for (final id in main)
+      if (recaps.contains(id) && byId[id]!.kind != 'tv') id,
+  };
+  if (retold.length < main.length) main.removeAll(retold);
 
+  final mainOrder = [
+    for (final part in visible)
+      if (main.contains(part.id)) part,
+  ]..sort(compareByAirDate);
   return WatchOrder(
-    main: [
-      for (final part in visible)
-        if (main.contains(part.id)) part,
-    ]..sort(compareByAirDate),
+    main: mainOrder,
     extra: [
       for (final part in visible)
         if (!main.contains(part.id)) part,
     ]..sort(compareByAirDate),
+    anchors: _anchors(mainOrder, ids, relations),
+    roles: {
+      for (final part in visible)
+        if (!main.contains(part.id))
+          part.id: recaps.contains(part.id)
+              ? ExtraRole.recap
+              : sides.contains(part.id) && !_short(part)
+              ? ExtraRole.side
+              : ExtraRole.bonus,
+    },
   );
+}
+
+/// Мини-серии по несколько минут: побочной историей не считаются.
+bool _short(Anime anime) {
+  final minutes = anime.episodeDuration;
+  return minutes != null && minutes > 0 && minutes < 10;
+}
+
+/// К какой части основной линии относится каждая дополнительная.
+///
+/// Сначала по прямой связи «основа истории», потом по любой прямой связи,
+/// потом через другую дополнительную часть. Из нескольких подходящих
+/// берётся более ранняя.
+Map<int, int> _anchors(
+  List<Anime> main,
+  Set<int> ids,
+  Iterable<AnimeRelation> relations,
+) {
+  final position = {for (final (i, part) in main.indexed) part.id: i};
+  final best = <int, (int, int)>{}; // часть → (приоритет, позиция)
+  final links = <int, Set<int>>{};
+  void offer(int extra, int anchor, int priority) {
+    final candidate = (priority, position[anchor]!);
+    final current = best[extra];
+    if (current == null ||
+        candidate.$1 < current.$1 ||
+        (candidate.$1 == current.$1 && candidate.$2 < current.$2)) {
+      best[extra] = candidate;
+    }
+  }
+
+  for (final relation in relations) {
+    final from = relation.animeId;
+    final to = relation.relatedId;
+    if (!ids.contains(from) || !ids.contains(to)) continue;
+    final fromMain = position.containsKey(from);
+    final toMain = position.containsKey(to);
+    if (!fromMain && toMain) {
+      final story =
+          relation.relation == 'parent_story' ||
+          relation.relation == 'full_story';
+      offer(from, to, story ? 0 : 1);
+    } else if (fromMain && !toMain) {
+      offer(to, from, 1);
+    } else if (!fromMain && !toMain) {
+      links.putIfAbsent(from, () => {}).add(to);
+      links.putIfAbsent(to, () => {}).add(from);
+    }
+  }
+
+  final anchors = {
+    for (final MapEntry(:key, :value) in best.entries) key: main[value.$2].id,
+  };
+  var grown = true;
+  while (grown) {
+    grown = false;
+    for (final MapEntry(key: extra, value: linked) in links.entries) {
+      if (anchors.containsKey(extra)) continue;
+      final via = [
+        for (final other in linked)
+          if (anchors[other] case final anchor?) position[anchor]!,
+      ];
+      if (via.isEmpty) continue;
+      anchors[extra] = main[via.reduce(min)].id;
+      grown = true;
+    }
+  }
+  return anchors;
 }
 
 /// Сравнение по дате выхода.

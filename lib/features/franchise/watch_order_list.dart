@@ -68,6 +68,28 @@ class FranchisePart {
   return (main: main, extra: extra);
 }
 
+/// Дополнительные части: побочные истории и пересказы встают в порядок
+/// просмотра под свою часть, остальное идёт в «Ещё во франшизе».
+({Map<int, List<FranchisePart>> inline, List<FranchisePart> more}) splitExtras(
+  List<FranchisePart> main,
+  List<FranchisePart> extra,
+  WatchOrder? order,
+) {
+  final mainIds = {for (final part in main) part.anime.id};
+  final inline = <int, List<FranchisePart>>{};
+  final more = <FranchisePart>[];
+  for (final part in extra) {
+    final anchor = order?.anchors[part.anime.id];
+    final role = order?.roleOf(part.anime.id) ?? ExtraRole.bonus;
+    if (anchor != null && mainIds.contains(anchor) && role != ExtraRole.bonus) {
+      inline.putIfAbsent(anchor, () => []).add(part);
+    } else {
+      more.add(part);
+    }
+  }
+  return (inline: inline, more: more);
+}
+
 /// Список частей франшизы.
 class WatchOrderList extends StatelessWidget {
   const WatchOrderList({
@@ -77,9 +99,18 @@ class WatchOrderList extends StatelessWidget {
     this.numbered = true,
     this.currentAnimeId,
     this.queue,
+    this.attached = const {},
+    this.roles = const {},
   });
 
   final List<FranchisePart> parts;
+
+  /// Побочные истории и пересказы под частью основной линии
+  /// (по её номеру тайтла).
+  final Map<int, List<FranchisePart>> attached;
+
+  /// Чем приходятся дополнительные части.
+  final Map<int, ExtraRole> roles;
   final String backLabel;
 
   final bool numbered;
@@ -92,15 +123,96 @@ class WatchOrderList extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        for (final (index, part) in parts.indexed)
+        for (final (index, part) in parts.indexed) ...[
+          _row(part, number: numbered ? index + 1 : null),
+          for (final extra
+              in attached[part.anime.id] ?? const <FranchisePart>[])
+            _row(extra, role: roles[extra.anime.id] ?? ExtraRole.bonus),
+        ],
+      ],
+    );
+  }
+
+  Widget _row(FranchisePart part, {int? number, ExtraRole? role}) => _PartRow(
+    part: part,
+    number: number,
+    role: role,
+    current: part.anime.id == currentAnimeId,
+    queueState: queue?.stateOf(part.anime.id),
+    backLabel: backLabel,
+  );
+}
+
+/// «Ещё во франшизе»: пародии, мини-серии и бонусы.
+class FranchiseMore extends StatelessWidget {
+  const FranchiseMore({
+    super.key,
+    required this.parts,
+    required this.backLabel,
+    this.numberOf = const {},
+  });
+
+  final List<FranchisePart> parts;
+  final String backLabel;
+
+  /// Номер части основной линии, к которой относится доп. часть.
+  final Map<int, int> numberOf;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+          child: Text(
+            'Ещё во франшизе · ${parts.length}',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+        for (final part in parts)
           _PartRow(
             part: part,
-            number: numbered ? index + 1 : null,
-            current: part.anime.id == currentAnimeId,
-            queueState: queue?.stateOf(part.anime.id),
+            number: null,
+            role: ExtraRole.bonus,
+            note: switch (numberOf[part.anime.id]) {
+              final number? => 'к части $number',
+              null => null,
+            },
+            current: false,
             backLabel: backLabel,
           ),
       ],
+    );
+  }
+}
+
+/// Метка «Пересказ» или «Побочная история» перед подробностями.
+class _RoleTag extends StatelessWidget {
+  const _RoleTag(this.role);
+
+  final ExtraRole role;
+
+  @override
+  Widget build(BuildContext context) {
+    final side = role == ExtraRole.side;
+    return Container(
+      margin: const EdgeInsets.only(right: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+      decoration: BoxDecoration(
+        color: side
+            ? AppColors.accent.withValues(alpha: 0.18)
+            : AppColors.secondaryButton,
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Text(
+        side ? 'Побочная история' : 'Пересказ',
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          color: side ? AppColors.accentText : AppColors.textSecondary,
+        ),
+      ),
     );
   }
 }
@@ -112,10 +224,18 @@ class _PartRow extends ConsumerStatefulWidget {
     required this.current,
     required this.backLabel,
     this.queueState,
+    this.role,
+    this.note,
   });
 
   final FranchisePart part;
   final int? number;
+
+  /// Дополнительная часть в порядке просмотра: чем она приходится.
+  final ExtraRole? role;
+
+  /// К какой части относится, «к части 2».
+  final String? note;
   final bool current;
   final String backLabel;
 
@@ -137,7 +257,10 @@ class _PartRowState extends ConsumerState<_PartRow> {
     final release = anime.release;
     final inLibrary = item != null;
     final dim = !inLibrary && !_hovered;
+    final role = widget.role;
     final details = [
+      ?widget.note,
+      if (role == ExtraRole.recap) 'можно пропустить',
       kindLabel(anime.kind),
       if (anime.year != null) '${anime.year}',
       if (anime.episodes > 1) episodesLabel(anime.episodes),
@@ -187,6 +310,18 @@ class _PartRowState extends ConsumerState<_PartRow> {
                       color: Color(0xFF8FD9A8),
                     ),
                   ),
+                  _ when role != null && role != ExtraRole.bonus => Tooltip(
+                    message: role == ExtraRole.side
+                        ? 'Побочная история'
+                        : 'Пересказ',
+                    child: Icon(
+                      role == ExtraRole.side
+                          ? LucideIcons.sparkles
+                          : LucideIcons.rotateCcw,
+                      size: 16,
+                      color: AppColors.muted,
+                    ),
+                  ),
                   _ => Text(
                     widget.number?.toString() ?? '',
                     textAlign: TextAlign.center,
@@ -224,6 +359,8 @@ class _PartRowState extends ConsumerState<_PartRow> {
                       const SizedBox(height: 3),
                       Row(
                         children: [
+                          if (role != null && role != ExtraRole.bonus)
+                            _RoleTag(role),
                           Flexible(
                             child: Text(
                               details,

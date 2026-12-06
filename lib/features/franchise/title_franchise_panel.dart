@@ -33,7 +33,8 @@ class TitleFranchisePanel extends ConsumerWidget {
 
     final name =
         row?.name ?? row?.autoName ?? parts.main.firstOrNull?.anime.title;
-    final currentExtra = parts.extra
+    final extras = splitExtras(parts.main, parts.extra, order);
+    final currentExtra = extras.more
         .where((part) => part.anime.id == animeId)
         .toList();
 
@@ -47,9 +48,9 @@ class TitleFranchisePanel extends ConsumerWidget {
         ),
         icon: const Icon(LucideIcons.listOrdered, size: 16),
         label: Text(
-          parts.extra.isEmpty
+          extras.more.isEmpty
               ? 'Открыть франшизу'
-              : 'Открыть франшизу · ещё ${parts.extra.length} доп.',
+              : 'Открыть франшизу · ещё ${extras.more.length}',
         ),
       ),
       child: Column(
@@ -57,6 +58,8 @@ class TitleFranchisePanel extends ConsumerWidget {
         children: [
           WatchOrderList(
             parts: parts.main,
+            attached: extras.inline,
+            roles: order?.roles ?? const {},
             currentAnimeId: animeId,
             backLabel: 'Назад к тайтлу',
           ),

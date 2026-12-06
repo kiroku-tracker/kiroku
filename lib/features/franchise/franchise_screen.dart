@@ -66,8 +66,6 @@ class FranchiseScreen extends ConsumerStatefulWidget {
 }
 
 class _FranchiseScreenState extends ConsumerState<FranchiseScreen> {
-  bool _showExtra = false;
-
   @override
   Widget build(BuildContext context) {
     final key = widget.franchiseKey;
@@ -76,6 +74,14 @@ class _FranchiseScreenState extends ConsumerState<FranchiseScreen> {
     final row = ref.watch(franchisesProvider).value?[key];
     final order = ref.watch(watchOrderProvider(key)).value;
     final parts = franchiseParts(key, order, library);
+    final extras = splitExtras(parts.main, parts.extra, order);
+    final numberOf = {
+      for (final part in parts.extra)
+        if (order?.anchors[part.anime.id] case final anchor?)
+          if (parts.main.indexWhere((main) => main.anime.id == anchor)
+              case final index when index >= 0)
+            part.anime.id: index + 1,
+    };
     final owned = [
       for (final part in [...parts.main, ...parts.extra])
         if (part.item != null) part.item!,
@@ -274,38 +280,33 @@ class _FranchiseScreenState extends ConsumerState<FranchiseScreen> {
                     error: loading.hasError,
                     onRetry: () => ref.invalidate(franchiseLoadProvider(key)),
                   )
-                : WatchOrderList(
-                    parts: parts.main,
-                    backLabel: backLabel,
-                    queue: ref.watch(activeQueuesProvider).value?[key],
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      WatchOrderList(
+                        parts: parts.main,
+                        attached: extras.inline,
+                        roles: order?.roles ?? const {},
+                        backLabel: backLabel,
+                        queue: ref.watch(activeQueuesProvider).value?[key],
+                      ),
+                      if (extras.more.isNotEmpty) ...[
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 14),
+                          child: Divider(
+                            height: 1,
+                            color: AppColors.panelBorder,
+                          ),
+                        ),
+                        FranchiseMore(
+                          parts: extras.more,
+                          numberOf: numberOf,
+                          backLabel: backLabel,
+                        ),
+                      ],
+                    ],
                   ),
           ),
-          if (parts.extra.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            Panel(
-              title: 'Дополнительно',
-              trailing: TextButton.icon(
-                onPressed: () => setState(() => _showExtra = !_showExtra),
-                icon: Icon(
-                  _showExtra ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-                  size: 16,
-                ),
-                label: Text(
-                  _showExtra ? 'Свернуть' : 'Показать · ${parts.extra.length}',
-                ),
-              ),
-              child: _showExtra
-                  ? WatchOrderList(
-                      parts: parts.extra,
-                      numbered: false,
-                      backLabel: backLabel,
-                    )
-                  : const Text(
-                      'Побочные истории, спин-оффы, пересказы и спецвыпуски.',
-                      style: TextStyle(color: AppColors.muted),
-                    ),
-            ),
-          ],
         ],
       ),
     );

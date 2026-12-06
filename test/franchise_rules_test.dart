@@ -14,6 +14,7 @@ Anime _anime(
   String kind = 'tv',
   String airedOn = '2020-01-01',
   String? franchise = 'f',
+  int? duration,
 }) => Anime(
   id: id,
   name: 'Name $id',
@@ -24,6 +25,7 @@ Anime _anime(
   releaseStatus: 'released',
   airedOn: airedOn,
   franchise: franchise,
+  episodeDuration: duration,
   updatedAt: DateTime(2026),
 );
 
@@ -55,6 +57,74 @@ AnimeRelation _rel(int from, int to, String relation) =>
 
 void main() {
   group('порядок просмотра', () {
+    test('дополнительная часть встаёт после своей части', () {
+      final parts = [
+        _anime(1, 'Сериал', airedOn: '2017-07-07'),
+        _anime(4, 'Фильм 3', kind: 'movie', airedOn: '2020-01-17'),
+        _anime(5, 'Сериал 2', airedOn: '2022-07-06'),
+        _anime(6, 'Фильм 4', kind: 'movie', airedOn: '2026-01-01'),
+        _anime(40, 'Марулк', kind: 'movie', airedOn: '2020-01-17'),
+        _anime(41, 'Вместе с папой', kind: 'special', airedOn: '2022-10-01'),
+        _anime(42, 'Реклама Марулк', kind: 'special', airedOn: '2020-02-01'),
+        _anime(43, 'Ничья', kind: 'special', airedOn: '2018-01-01'),
+      ];
+      final order = buildWatchOrder(parts, [
+        _rel(1, 4, 'sequel'),
+        _rel(4, 1, 'prequel'),
+        _rel(4, 5, 'sequel'),
+        _rel(5, 4, 'prequel'),
+        _rel(5, 6, 'sequel'),
+        _rel(6, 5, 'prequel'),
+        _rel(40, 4, 'parent_story'),
+        _rel(4, 40, 'side_story'),
+        _rel(5, 41, 'side_story'),
+        _rel(42, 40, 'parent_story'),
+      ]);
+
+      expect([for (final a in order.main) a.id], [1, 4, 5, 6]);
+      expect(order.anchors, {40: 4, 41: 5, 42: 4});
+      expect(order.anchors.containsKey(43), isFalse);
+    });
+
+    test('пересказы и мини-серии не встают шагами сюжета', () {
+      final parts = [
+        _anime(1, 'Сериал', airedOn: '2017-07-07', duration: 25),
+        _anime(2, 'Пересказ 1', kind: 'movie', airedOn: '2019-01-04'),
+        _anime(3, 'Пересказ 2', kind: 'movie', airedOn: '2019-01-18'),
+        _anime(4, 'Фильм', kind: 'movie', airedOn: '2020-01-17'),
+        _anime(40, 'Мини', kind: 'movie', airedOn: '2020-01-17', duration: 3),
+        _anime(41, 'Побочная', kind: 'movie', airedOn: '2020-05-01'),
+        _anime(42, 'Пародия', kind: 'special', airedOn: '2020-06-01'),
+      ];
+      final order = buildWatchOrder(parts, [
+        _rel(1, 2, 'summary'),
+        _rel(2, 1, 'full_story'),
+        _rel(3, 1, 'full_story'),
+        _rel(2, 3, 'sequel'),
+        _rel(3, 2, 'prequel'),
+        _rel(3, 4, 'sequel'),
+        _rel(4, 3, 'prequel'),
+        _rel(1, 4, 'sequel'),
+        _rel(4, 1, 'prequel'),
+        _rel(4, 40, 'side_story'),
+        _rel(40, 4, 'parent_story'),
+        _rel(1, 41, 'side_story'),
+        _rel(1, 42, 'spin_off'),
+      ]);
+
+      expect(order.main.map((a) => a.id), [1, 4]);
+      expect(order.roles, {
+        2: ExtraRole.recap,
+        3: ExtraRole.recap,
+        40: ExtraRole.bonus,
+        41: ExtraRole.side,
+        42: ExtraRole.bonus,
+      });
+      expect(order.anchors[2], 1);
+      expect(order.anchors[3], 1);
+      expect(order.anchors[41], 1);
+    });
+
     test('основная линия', () {
       final parts = [
         _anime(1, 'Сезон 1', airedOn: '2013-04-07'),
