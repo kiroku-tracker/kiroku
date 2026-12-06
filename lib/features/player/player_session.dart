@@ -16,6 +16,7 @@ import '../../system/full_screen.dart';
 import '../autotrack/auto_marker.dart';
 import 'frame_reports.dart';
 import 'player_screen.dart';
+import 'shown_marks.dart';
 import 'site_catalog.dart';
 import 'site_script.dart';
 
@@ -91,6 +92,9 @@ class PlayerSession extends ChangeNotifier {
   bool playing = false;
   double viewWidth = 1280;
   SiteCatalog? catalog;
+
+  /// Отметки серий, которые строка серий уже показала.
+  final shownMarks = ShownMarks();
   SiteChoice site = (dubbing: null, player: null, episode: null);
 
   FrameVideo? video;

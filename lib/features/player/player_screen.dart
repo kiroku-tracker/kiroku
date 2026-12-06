@@ -78,6 +78,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                               : session.site,
                           onChoose: session.choose,
                           width: _videoWidth(constraints),
+                          marks: session.shownMarks,
                         ),
                       Expanded(
                         child: _body(session, error, visible, fullScreen),

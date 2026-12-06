@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/gestures.dart';
@@ -11,6 +12,8 @@ import '../../core/widgets/select_button.dart';
 import '../../data/database/library_repository.dart';
 import '../../data/database/watch_status.dart';
 import '../../data/providers.dart';
+import 'mark_reveal.dart';
+import 'shown_marks.dart';
 import 'site_catalog.dart';
 
 /// Выбор озвучки, плеера и серии над видео сайта.
@@ -22,6 +25,7 @@ class SiteControls extends ConsumerWidget {
     required this.choice,
     required this.onChoose,
     required this.width,
+    this.marks,
   });
 
   /// Высота строки вместе с отступом до видео.
@@ -37,6 +41,9 @@ class SiteControls extends ConsumerWidget {
   /// Ширина видео: строка не выходит за его края.
   final double width;
 
+  /// Какие отметки уже показаны: новые плитки показывают анимацией.
+  final ShownMarks? marks;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dubbings = catalog.dubbings;
@@ -50,15 +57,20 @@ class SiteControls extends ConsumerWidget {
     final current = (dubbing: dubbing, player: player, episode: choice.episode);
     final episodes = catalog.episodes(dubbing, player);
 
-    final entry = ref.watch(libraryEntryProvider(animeId)).value;
-    final history = entry == null
-        ? const <CycleHistory>[]
-        : ref.watch(titleHistoryProvider(animeId)).value ??
-              const <CycleHistory>[];
+    final entryValue = ref.watch(libraryEntryProvider(animeId));
+    final entry = entryValue.value;
+    final historyValue = entry == null
+        ? null
+        : ref.watch(titleHistoryProvider(animeId));
+    final history = historyValue?.value ?? const <CycleHistory>[];
     final status = entry == null
         ? WatchStatus.planned
         : WatchStatus.fromName(entry.status);
     final watched = CurrentViewing.of(history, status).events.keys.toSet();
+    // Пока отметки грузятся, все серии показались бы новыми.
+    final loaded =
+        entryValue.hasValue && (entry == null || historyValue!.hasValue);
+    final reveal = loaded ? marks?.take(watched) ?? const {} : const <int>{};
 
     return Padding(
       padding: const EdgeInsets.only(bottom: _gap),
@@ -94,6 +106,7 @@ class SiteControls extends ConsumerWidget {
                 child: _EpisodeStrip(
                   episodes: episodes,
                   watched: watched,
+                  reveal: reveal,
                   playing: choice.episode,
                   onTap: (episode) => onChoose((
                     dubbing: dubbing,
@@ -115,12 +128,16 @@ class _EpisodeStrip extends StatefulWidget {
   const _EpisodeStrip({
     required this.episodes,
     required this.watched,
+    required this.reveal,
     required this.playing,
     required this.onTap,
   });
 
   final List<int> episodes;
   final Set<int> watched;
+
+  /// Только что отмеченные серии: их плитки играют анимацию.
+  final Set<int> reveal;
   final int? playing;
   final ValueChanged<int> onTap;
 
@@ -138,13 +155,31 @@ class _EpisodeStripState extends State<_EpisodeStrip> {
   int? _start;
   double _wheel = 0;
 
+  /// Серия, к которой встаёт ряд вместо текущей: только что отмеченная.
+  int? _anchor;
+
+  @override
+  void initState() {
+    super.initState();
+    _showReveal();
+  }
+
   @override
   void didUpdateWidget(_EpisodeStrip oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.playing != widget.playing ||
         oldWidget.episodes.length != widget.episodes.length) {
       _start = null;
+      _anchor = null;
     }
+    _showReveal();
+  }
+
+  /// Ряд встаёт так, чтобы новая отметка была видна.
+  void _showReveal() {
+    if (widget.reveal.isEmpty) return;
+    _anchor = widget.reveal.reduce(max);
+    _start = null;
   }
 
   int _fit(double width) => max(0, ((width + _gap) / (_tile + _gap)).floor());
@@ -170,7 +205,7 @@ class _EpisodeStripState extends State<_EpisodeStrip> {
         final count = max(1, _fit(room));
         final last = episodes.length - count;
         // Пока серия неизвестна, ряд стоит на первой непросмотренной.
-        var playing = episodes.indexOf(widget.playing ?? -1);
+        var playing = episodes.indexOf(_anchor ?? widget.playing ?? -1);
         if (playing < 0) {
           playing = episodes.indexWhere((e) => !widget.watched.contains(e));
         }
@@ -182,8 +217,10 @@ class _EpisodeStripState extends State<_EpisodeStrip> {
           ((room - _gap * (count - 1)) / count).floorToDouble(),
         );
 
-        void move(int by) =>
-            setState(() => _start = (start + by).clamp(0, last).toInt());
+        void move(int by) => setState(() {
+          _anchor = null;
+          _start = (start + by).clamp(0, last).toInt();
+        });
 
         return Listener(
           onPointerSignal: (event) {
@@ -224,14 +261,19 @@ class _EpisodeStripState extends State<_EpisodeStrip> {
     );
   }
 
-  Widget _tileFor(int episode, double width) => _EpisodeTile(
-    key: ValueKey(episode),
-    episode: episode,
-    width: width,
-    watched: widget.watched.contains(episode),
-    playing: episode == widget.playing,
-    onTap: () => widget.onTap(episode),
-  );
+  Widget _tileFor(int episode, double width) {
+    final reveal = (widget.reveal.toList()..sort()).indexOf(episode);
+    return _EpisodeTile(
+      key: ValueKey(episode),
+      episode: episode,
+      width: width,
+      watched: widget.watched.contains(episode),
+      playing: episode == widget.playing,
+      reveal: reveal >= 0,
+      revealDelay: MarkReveal.step * max(0, reveal),
+      onTap: () => widget.onTap(episode),
+    );
+  }
 }
 
 /// Стрелка листания ряда серий.
@@ -270,8 +312,8 @@ class _Arrow extends StatelessWidget {
   }
 }
 
-/// Плитка серии.
-class _EpisodeTile extends StatelessWidget {
+/// Плитка серии. Только что отмеченная играет анимацию «записалось».
+class _EpisodeTile extends StatefulWidget {
   const _EpisodeTile({
     super.key,
     required this.episode,
@@ -279,6 +321,8 @@ class _EpisodeTile extends StatelessWidget {
     required this.watched,
     required this.playing,
     required this.onTap,
+    this.reveal = false,
+    this.revealDelay = Duration.zero,
   });
 
   final int episode;
@@ -287,31 +331,181 @@ class _EpisodeTile extends StatelessWidget {
   final bool playing;
   final VoidCallback onTap;
 
+  /// Серия только что отмечена.
+  final bool reveal;
+
+  /// Задержка, когда отмечено несколько серий сразу.
+  final Duration revealDelay;
+
+  @override
+  State<_EpisodeTile> createState() => _EpisodeTileState();
+}
+
+class _EpisodeTileState extends State<_EpisodeTile>
+    with SingleTickerProviderStateMixin {
+  late final _mark = AnimationController(
+    vsync: this,
+    duration: MarkReveal.duration,
+  );
+  final _sparks = OverlayPortalController();
+  final _link = LayerLink();
+
+  /// Анимация ждёт, пока строку станет видно.
+  bool _pending = false;
+  Timer? _delay;
+
+  @override
+  void initState() {
+    super.initState();
+    _pending = widget.reveal;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _startIfVisible();
+  }
+
+  @override
+  void didUpdateWidget(_EpisodeTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.reveal && !oldWidget.reveal) _pending = true;
+    _startIfVisible();
+  }
+
+  /// В скрытом разделе или свёрнутом окне анимация проиграла бы впустую.
+  void _startIfVisible() {
+    if (!_pending || !TickerMode.valuesOf(context).enabled) return;
+    _pending = false;
+    _delay?.cancel();
+    if (widget.revealDelay == Duration.zero) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _play());
+    } else {
+      _delay = Timer(widget.revealDelay, _play);
+    }
+  }
+
+  void _play() {
+    if (!mounted) return;
+    _sparks.show();
+    _mark.forward(from: 0).whenCompleteOrCancel(() {
+      if (mounted) _sparks.hide();
+    });
+  }
+
+  @override
+  void dispose() {
+    _delay?.cancel();
+    _mark.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: watched ? AppColors.accent : AppColors.secondaryButton,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: playing
-            ? const BorderSide(color: AppColors.accentText, width: 2)
-            : watched
-            ? BorderSide.none
-            : const BorderSide(color: AppColors.secondaryButtonBorder),
+    return OverlayPortal(
+      controller: _sparks,
+      overlayChildBuilder: _buildSparks,
+      child: CompositedTransformTarget(
+        link: _link,
+        child: AnimatedBuilder(animation: _mark, builder: _buildTile),
       ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        hoverColor: Colors.white.withValues(alpha: 0.06),
-        child: SizedBox(
-          width: width,
-          height: 34,
-          child: Center(
-            child: Text(
-              '$episode',
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: watched ? Colors.white : AppColors.secondaryButtonText,
+    );
+  }
+
+  Widget _buildTile(BuildContext context, Widget? _) {
+    final t = _mark.value;
+    final running = _mark.isAnimating;
+    final fill = running ? MarkReveal.fill(t) : (widget.watched ? 1.0 : 0.0);
+    final filled = widget.watched && fill >= 1;
+    final textWhite = widget.watched && fill > 0.6;
+    final radius = BorderRadius.circular(8);
+    return Transform.scale(
+      scale: running ? MarkReveal.scale(t) : 1,
+      child: Container(
+        width: widget.width,
+        height: 34,
+        decoration: BoxDecoration(
+          color: filled ? AppColors.accent : AppColors.secondaryButton,
+          borderRadius: radius,
+        ),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: radius,
+          border: widget.playing
+              ? Border.all(color: AppColors.accentText, width: 2)
+              : filled
+              ? null
+              : Border.all(color: AppColors.secondaryButtonBorder),
+        ),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (running)
+                FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: fill,
+                  child: const ColoredBox(color: AppColors.accent),
+                ),
+              Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: widget.onTap,
+                  borderRadius: radius,
+                  hoverColor: Colors.white.withValues(alpha: 0.06),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Opacity(
+                        opacity: running ? MarkReveal.number(t) : 1,
+                        child: Text(
+                          '${widget.episode}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: textWhite
+                                ? Colors.white
+                                : AppColors.secondaryButtonText,
+                          ),
+                        ),
+                      ),
+                      if (running && MarkReveal.checkShown(t))
+                        Positioned.fill(
+                          child: CustomPaint(
+                            key: ValueKey('mark-check-${widget.episode}'),
+                            painter: MarkCheckPainter(
+                              progress: MarkReveal.checkDraw(t),
+                              opacity: MarkReveal.checkOpacity(t),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Искры поверх соседних плиток.
+  Widget _buildSparks(BuildContext context) {
+    return Align(
+      alignment: Alignment.topLeft,
+      child: CompositedTransformFollower(
+        link: _link,
+        showWhenUnlinked: false,
+        targetAnchor: Alignment.center,
+        followerAnchor: Alignment.center,
+        child: IgnorePointer(
+          child: AnimatedBuilder(
+            animation: _mark,
+            builder: (context, _) => CustomPaint(
+              size: MarkReveal.sparksSize,
+              painter: MarkSparksPainter(
+                progress: MarkReveal.sparks(_mark.value),
+                seed: widget.episode,
               ),
             ),
           ),
