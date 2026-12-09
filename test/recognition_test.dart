@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:kiroku/data/database/settings_repository.dart';
 import 'package:kiroku/features/autotrack/recognition.dart';
 
 const _title =
@@ -42,6 +43,47 @@ void main() {
     expect(result.shikimoriId, isNull);
     expect(result.slug, 'plamennaya-brigada-pozharnyh');
     expect(result.episode, 10);
+  });
+
+  test('новый адрес сайта с дефисом', () {
+    final result = recognizeYummy(
+      _session(
+        title: 'Ирума-кун! 3 смотреть аниме онлайн бесплатно Ями Аниме',
+        urls: [
+          'https://ru.yummy-ani.me/catalog/item/dobro-pozhalovat-v-ad-iruma-3',
+          _kodik,
+        ],
+      ),
+    )!;
+    expect(result.slug, 'dobro-pozhalovat-v-ad-iruma-3');
+    expect(result.host, 'ru.yummy-ani.me');
+    expect(result.episode, 10);
+  });
+
+  test('встроенный плеер знает тайтл при любом адресе сайта', () {
+    final result = recognizeYummy(
+      MediaSession(
+        app: 'kiroku',
+        title: 'Страница',
+        status: 4,
+        position: 600,
+        duration: 1440,
+        documents: [
+          (name: '', url: 'https://ru.other-site.tv/catalog/item/iruma-3'),
+          (name: '', url: _kodik),
+        ],
+        animeId: 49784,
+      ),
+    )!;
+    expect(result.shikimoriId, 49784);
+    expect(result.slug, 'iruma-3');
+    expect(result.episode, 10);
+  });
+
+  test('новый адрес сайта узнаётся как прежний', () {
+    expect(YummyHost.ofDomain('ru.yummy-ani.me'), YummyHost.ru);
+    expect(YummyHost.ofDomain('old.yummy-ani.me'), YummyHost.old);
+    expect(YummyHost.ofDomain('ru.yummyani.me'), YummyHost.ru);
   });
 
   test('неактивная вкладка', () {

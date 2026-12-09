@@ -352,6 +352,8 @@ class PlayerSession extends ChangeNotifier {
       _reports.values,
       now: now,
       episodeOf: catalog?.episodeOf,
+      // Пока открыта страница этого тайтла, Kiroku знает его сам.
+      animeId: _ownPage ? animeId : null,
     );
     _marker.reportEmbedded(embedded);
     if (embedded == null) return;

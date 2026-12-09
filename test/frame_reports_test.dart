@@ -49,6 +49,24 @@ void main() {
     expect(recognized.title, 'Великий из бродячих псов');
   });
 
+  test('тайтл, открытый в Kiroku, доходит до автоотметки', () {
+    final session = embeddedSession(
+      [
+        _report(_page, top: true),
+        _report(
+          _player,
+          videos: [
+            {'time': 1300, 'duration': 1440, 'paused': false, 'muted': false},
+          ],
+        ),
+      ],
+      now: now,
+      animeId: 52991,
+    )!;
+    expect(session.animeId, 52991);
+    expect(recognizeYummy(session)!.shikimoriId, 52991);
+  });
+
   test('устаревшие фреймы не учитываются', () {
     final session = embeddedSession([
       _report(_page, top: true, at: now),

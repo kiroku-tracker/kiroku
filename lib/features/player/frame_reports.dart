@@ -109,6 +109,7 @@ MediaSession? embeddedSession(
   Iterable<FrameReport> reports, {
   required DateTime now,
   int? Function(String frameUrl)? episodeOf,
+  int? animeId,
 }) {
   final main = mainVideo(reports, now: now);
   if (main == null) return null;
@@ -124,5 +125,6 @@ MediaSession? embeddedSession(
       (name: frame.title, url: frame.url),
     ],
     episode: episodeOf?.call(frame.url),
+    animeId: animeId,
   );
 }

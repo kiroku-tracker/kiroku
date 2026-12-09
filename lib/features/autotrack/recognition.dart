@@ -9,6 +9,7 @@ class MediaSession {
     required this.duration,
     this.documents = const [],
     this.episode,
+    this.animeId,
   });
 
   factory MediaSession.fromMap(Map<Object?, Object?> map) => MediaSession(
@@ -41,6 +42,9 @@ class MediaSession {
   /// Серия, которую знает сам Kiroku: у некоторых плееров её нет в адресе.
   final int? episode;
 
+  /// Тайтл, который открыл сам Kiroku: адрес сайта тогда не важен.
+  final int? animeId;
+
   bool get playing => status == 4;
 
   double get ratio => duration <= 0 ? 0 : (position / duration).clamp(0, 1);
@@ -71,9 +75,11 @@ class Recognized {
 
 const yummyKeywords = ['YummyAnime', 'Ями Аниме'];
 
-final _catalogItem = RegExp(
-  r'//([a-z0-9.-]*yummyani.[a-z]+)/catalog/item/([^/?#]+)',
-);
+/// Адрес сайта: старый yummyani.me и новый yummy-ani.me.
+final _yummyDomain = RegExp(r'yummy-?ani\.');
+
+/// Страница тайтла на любом адресе сайта: сайт уже переезжал.
+final _catalogItem = RegExp(r'//([a-z0-9.-]+)/catalog/item/([^/?#]+)');
 final _episodeParam = RegExp(r'[?&]episode=(\d+)');
 final _animeIdParam = RegExp(r'[?&]anime_id=(\d+)');
 
@@ -81,7 +87,8 @@ final _animeIdParam = RegExp(r'[?&]anime_id=(\d+)');
 Recognized? recognizeYummy(MediaSession session) {
   final isYummy =
       yummyKeywords.any(session.title.contains) ||
-      session.documents.any((d) => d.url.contains('yummyani.'));
+      session.documents.any((d) => _yummyDomain.hasMatch(d.url)) ||
+      session.animeId != null;
   if (!isYummy) return null;
 
   String? slug;
@@ -109,6 +116,7 @@ Recognized? recognizeYummy(MediaSession session) {
     }
   }
   episode ??= session.episode;
+  shikimoriId ??= session.animeId;
   return Recognized(
     title: cleanYummyTitle(session.title),
     shikimoriId: shikimoriId,

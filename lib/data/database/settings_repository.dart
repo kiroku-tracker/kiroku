@@ -391,8 +391,11 @@ enum YummyHost {
   final String domain;
   final String label;
 
-  static YummyHost? ofDomain(String domain) =>
-      values.where((host) => host.domain == domain).firstOrNull;
+  /// Новый адрес сайта (yummy-ani.me) считается тем же, что старый.
+  static YummyHost? ofDomain(String domain) {
+    final plain = domain.replaceFirst('yummy-ani.', 'yummyani.');
+    return values.where((host) => host.domain == plain).firstOrNull;
+  }
 }
 
 /// Когда сообщать о серии.
