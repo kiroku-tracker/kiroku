@@ -7,6 +7,7 @@ import '../../app_section.dart';
 import '../../core/labels.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/toast.dart';
+import '../../core/widgets/beta_badge.dart';
 import '../../core/widgets/page_header.dart';
 import '../../core/widgets/panel.dart';
 import '../../core/widgets/popup_panel.dart';
@@ -36,6 +37,7 @@ class PartyScreen extends ConsumerWidget {
         children: [
           const PageHeader(
             title: 'Совместный просмотр',
+            badge: BetaBadge(),
             trailing: _NickButton(),
           ),
           const SizedBox(height: 16),

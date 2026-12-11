@@ -222,7 +222,7 @@ class _Sidebar extends ConsumerWidget {
     (AppSection.library, LucideIcons.library, 'Библиотека'),
     (AppSection.search, LucideIcons.search, 'Поиск'),
     (AppSection.discover, LucideIcons.compass, 'Что посмотреть'),
-    (AppSection.party, LucideIcons.users, 'Совместный просмотр'),
+    (AppSection.party, LucideIcons.users, 'Совместный просмотр · бета'),
     (AppSection.calendar, LucideIcons.calendarDays, 'Календарь'),
     (AppSection.journal, LucideIcons.history, 'Журнал отметок'),
   ];
