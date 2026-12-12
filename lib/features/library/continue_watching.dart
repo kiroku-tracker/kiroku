@@ -40,7 +40,8 @@ class ContinueWatching extends StatefulWidget {
 
 class _ContinueWatchingState extends State<ContinueWatching> {
   static const _gap = 12.0;
-  static const _minCardWidth = 320.0;
+  /// Ширина карточки, как до стрелок: ряд не растягивает их.
+  static const _cardWidth = 340.0;
 
   /// Первая видимая карточка.
   int _first = 0;
@@ -65,11 +66,11 @@ class _ContinueWatchingState extends State<ContinueWatching> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final perRow = ((width + _gap) / (_minCardWidth + _gap)).floor().clamp(
+        final perRow = ((width + _gap) / (_cardWidth + _gap)).floor().clamp(
           1,
           cards.length,
         );
-        final cardWidth = (width - _gap * (perRow - 1)) / perRow;
+        final cardWidth = width < _cardWidth ? width : _cardWidth;
         final last = cards.length - perRow;
         final first = _first.clamp(0, last);
         void show(int index) => setState(() => _first = index.clamp(0, last));
