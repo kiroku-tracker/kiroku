@@ -63,4 +63,52 @@ void main() {
       {1: 'off', 2: 'episodes', 3: null},
     );
   });
+
+  test('база без предложений следующих частей получает таблицу', () async {
+    final folder = Directory.systemTemp.createTempSync('kiroku_migration_');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final file = File('${folder.path}/kiroku.sqlite');
+
+    final old = AppDatabase(NativeDatabase(file));
+    await old.select(old.libraryEntries).get();
+    for (final trigger in [
+      'next_suggestion_on_event',
+      'next_suggestion_on_status',
+      'next_suggestion_on_add',
+    ]) {
+      await old.customStatement('DROP TRIGGER $trigger');
+    }
+    await old.customStatement('DROP TABLE next_suggestions');
+    await old.customStatement('PRAGMA user_version = 14');
+    await old.close();
+
+    final reopened = AppDatabase(NativeDatabase(file));
+    addTearDown(reopened.close);
+    await reopened
+        .into(reopened.animes)
+        .insert(
+          AnimesCompanion.insert(id: const Value(2), updatedAt: DateTime(2026)),
+        );
+    await reopened
+        .into(reopened.nextSuggestions)
+        .insert(
+          NextSuggestionsCompanion.insert(
+            animeId: const Value(2),
+            afterAnimeId: 1,
+            createdAt: DateTime(2026),
+          ),
+        );
+    await reopened
+        .into(reopened.libraryEntries)
+        .insert(
+          LibraryEntriesCompanion.insert(
+            id: 'e2',
+            animeId: 2,
+            status: 'planned',
+            addedAt: DateTime(2026),
+            updatedAt: DateTime(2026),
+          ),
+        );
+    expect(await reopened.select(reopened.nextSuggestions).get(), isEmpty);
+  });
 }

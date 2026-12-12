@@ -14,6 +14,7 @@ import '../../data/providers.dart';
 import '../../data/yummy/yummy_client.dart';
 import '../../system/notifications.dart';
 import '../library/library_filter.dart';
+import '../library/next_season.dart';
 import 'recognition.dart';
 
 class AutoMarker {
@@ -265,6 +266,15 @@ class AutoMarker {
         note = step.finished
             ? ' · франшиза досмотрена по порядку'
             : ' · дальше «${step.next!.title}»';
+      } else if (await _ref
+              .read(nextSeasonSuggesterProvider)
+              .afterFinished(anime.id)
+          case final next?) {
+        undo = () async {
+          await next.undo();
+          await change.undo();
+        };
+        note = next.note;
       }
     }
     final token = '${_nextToken++}';

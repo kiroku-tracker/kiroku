@@ -14,6 +14,7 @@ import '../../core/widgets/poster_card.dart';
 import '../../data/database/app_database.dart';
 import '../../data/database/franchise_rules.dart';
 import '../../data/database/library_repository.dart';
+import '../../data/database/next_suggestions_repository.dart';
 import '../../data/database/settings_repository.dart';
 import '../../data/database/user_groups_repository.dart';
 import '../../data/database/watch_status.dart';
@@ -154,16 +155,19 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           franchises: franchises,
           favorites: true,
         ).length;
+        final appPrefs = ref.watch(appPrefsProvider).value;
         final showContinue =
-            ref.watch(appPrefsProvider).value?.showContinue ?? true;
-        final continueItems =
-            showContinue &&
-                !_favorites &&
-                (_tab == WatchStatus.watching || _tab == null) &&
-                _query.text.isEmpty &&
-                prefs.kind == KindFilter.all
+            (appPrefs?.showContinue ?? true) &&
+            !_favorites &&
+            (_tab == WatchStatus.watching || _tab == null) &&
+            _query.text.isEmpty &&
+            prefs.kind == KindFilter.all;
+        final continueItems = showContinue
             ? continueWatching(all)
             : const <LibraryItem>[];
+        final suggestions = showContinue && (appPrefs?.suggestNext ?? true)
+            ? ref.watch(nextSuggestionsProvider).value ?? const []
+            : const <NextSuggestionItem>[];
 
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -178,8 +182,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       children: [
                         const LibraryHeader(),
                         const SizedBox(height: 18),
-                        if (continueItems.isNotEmpty) ...[
-                          ContinueWatching(items: continueItems),
+                        if (continueItems.isNotEmpty ||
+                            suggestions.isNotEmpty) ...[
+                          ContinueWatching(
+                            items: continueItems,
+                            suggestions: suggestions,
+                          ),
                           const SizedBox(height: 26),
                         ],
                         StatusTabs(

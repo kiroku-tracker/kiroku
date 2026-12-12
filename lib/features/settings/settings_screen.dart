@@ -196,6 +196,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       change((prefs) => prefs.copyWith(showContinue: value)),
                 ),
                 SettingRow(
+                  title: 'Предлагать следующий сезон',
+                  text: 'После досмотра части франшизы',
+                  value: prefs.suggestNext,
+                  enabled: prefs.showContinue,
+                  sub: true,
+                  onChanged: (value) =>
+                      change((prefs) => prefs.copyWith(suggestNext: value)),
+                ),
+                SettingRow(
                   title: 'Постеры в полном размере',
                   text: 'Чётче, но первая загрузка дольше',
                   value: prefs.posterOriginals,

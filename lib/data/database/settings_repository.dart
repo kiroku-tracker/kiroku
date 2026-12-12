@@ -172,6 +172,7 @@ class AppPrefs {
     this.yummyHost,
     this.episodeAlert = EpisodeAlert.air,
     this.showContinue = true,
+    this.suggestNext = true,
     this.posterOriginals = false,
     this.autoAdd = true,
     this.checkUpdates = true,
@@ -202,6 +203,7 @@ class AppPrefs {
       orElse: () => EpisodeAlert.air,
     ),
     showContinue: settings['library.continue'] != 'false',
+    suggestNext: settings['library.suggestNext'] != 'false',
     posterOriginals: settings['library.posterOriginals'] == 'true',
     autoAdd: settings['autoMark.add'] != 'false',
     checkUpdates: settings['updates.check'] != 'false',
@@ -244,6 +246,9 @@ class AppPrefs {
 
   final bool showContinue;
 
+  /// Карточка следующей части в «Продолжить просмотр» после досмотра.
+  final bool suggestNext;
+
   /// Постеры в полном размере везде, а не только на странице тайтла.
   final bool posterOriginals;
 
@@ -282,6 +287,7 @@ class AppPrefs {
     if (yummyHost != null) 'yummy.host': yummyHost!.name,
     'notify.when': episodeAlert.name,
     'library.continue': '$showContinue',
+    'library.suggestNext': '$suggestNext',
     'library.posterOriginals': '$posterOriginals',
     'autoMark.add': '$autoAdd',
     'updates.check': '$checkUpdates',
@@ -307,6 +313,7 @@ class AppPrefs {
     YummyHost? yummyHost,
     EpisodeAlert? episodeAlert,
     bool? showContinue,
+    bool? suggestNext,
     bool? posterOriginals,
     bool? autoAdd,
     bool? checkUpdates,
@@ -330,6 +337,7 @@ class AppPrefs {
     yummyHost: yummyHost ?? this.yummyHost,
     episodeAlert: episodeAlert ?? this.episodeAlert,
     showContinue: showContinue ?? this.showContinue,
+    suggestNext: suggestNext ?? this.suggestNext,
     posterOriginals: posterOriginals ?? this.posterOriginals,
     autoAdd: autoAdd ?? this.autoAdd,
     checkUpdates: checkUpdates ?? this.checkUpdates,

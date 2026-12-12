@@ -7918,6 +7918,269 @@ class PartyPeopleCompanion extends UpdateCompanion<PartyPeopleData> {
   }
 }
 
+class $NextSuggestionsTable extends NextSuggestions
+    with TableInfo<$NextSuggestionsTable, NextSuggestion> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NextSuggestionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _animeIdMeta = const VerificationMeta(
+    'animeId',
+  );
+  @override
+  late final GeneratedColumn<int> animeId = GeneratedColumn<int>(
+    'anime_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _afterAnimeIdMeta = const VerificationMeta(
+    'afterAnimeId',
+  );
+  @override
+  late final GeneratedColumn<int> afterAnimeId = GeneratedColumn<int>(
+    'after_anime_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [animeId, afterAnimeId, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'next_suggestions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<NextSuggestion> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('anime_id')) {
+      context.handle(
+        _animeIdMeta,
+        animeId.isAcceptableOrUnknown(data['anime_id']!, _animeIdMeta),
+      );
+    }
+    if (data.containsKey('after_anime_id')) {
+      context.handle(
+        _afterAnimeIdMeta,
+        afterAnimeId.isAcceptableOrUnknown(
+          data['after_anime_id']!,
+          _afterAnimeIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_afterAnimeIdMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {animeId};
+  @override
+  NextSuggestion map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NextSuggestion(
+      animeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}anime_id'],
+      )!,
+      afterAnimeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}after_anime_id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $NextSuggestionsTable createAlias(String alias) {
+    return $NextSuggestionsTable(attachedDatabase, alias);
+  }
+}
+
+class NextSuggestion extends DataClass implements Insertable<NextSuggestion> {
+  /// Предложенная часть.
+  final int animeId;
+
+  /// Досмотренная часть, после которой предложена.
+  final int afterAnimeId;
+  final DateTime createdAt;
+  const NextSuggestion({
+    required this.animeId,
+    required this.afterAnimeId,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['anime_id'] = Variable<int>(animeId);
+    map['after_anime_id'] = Variable<int>(afterAnimeId);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  NextSuggestionsCompanion toCompanion(bool nullToAbsent) {
+    return NextSuggestionsCompanion(
+      animeId: Value(animeId),
+      afterAnimeId: Value(afterAnimeId),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory NextSuggestion.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NextSuggestion(
+      animeId: serializer.fromJson<int>(json['animeId']),
+      afterAnimeId: serializer.fromJson<int>(json['afterAnimeId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'animeId': serializer.toJson<int>(animeId),
+      'afterAnimeId': serializer.toJson<int>(afterAnimeId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  NextSuggestion copyWith({
+    int? animeId,
+    int? afterAnimeId,
+    DateTime? createdAt,
+  }) => NextSuggestion(
+    animeId: animeId ?? this.animeId,
+    afterAnimeId: afterAnimeId ?? this.afterAnimeId,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  NextSuggestion copyWithCompanion(NextSuggestionsCompanion data) {
+    return NextSuggestion(
+      animeId: data.animeId.present ? data.animeId.value : this.animeId,
+      afterAnimeId: data.afterAnimeId.present
+          ? data.afterAnimeId.value
+          : this.afterAnimeId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NextSuggestion(')
+          ..write('animeId: $animeId, ')
+          ..write('afterAnimeId: $afterAnimeId, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(animeId, afterAnimeId, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NextSuggestion &&
+          other.animeId == this.animeId &&
+          other.afterAnimeId == this.afterAnimeId &&
+          other.createdAt == this.createdAt);
+}
+
+class NextSuggestionsCompanion extends UpdateCompanion<NextSuggestion> {
+  final Value<int> animeId;
+  final Value<int> afterAnimeId;
+  final Value<DateTime> createdAt;
+  const NextSuggestionsCompanion({
+    this.animeId = const Value.absent(),
+    this.afterAnimeId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  NextSuggestionsCompanion.insert({
+    this.animeId = const Value.absent(),
+    required int afterAnimeId,
+    required DateTime createdAt,
+  }) : afterAnimeId = Value(afterAnimeId),
+       createdAt = Value(createdAt);
+  static Insertable<NextSuggestion> custom({
+    Expression<int>? animeId,
+    Expression<int>? afterAnimeId,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (animeId != null) 'anime_id': animeId,
+      if (afterAnimeId != null) 'after_anime_id': afterAnimeId,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  NextSuggestionsCompanion copyWith({
+    Value<int>? animeId,
+    Value<int>? afterAnimeId,
+    Value<DateTime>? createdAt,
+  }) {
+    return NextSuggestionsCompanion(
+      animeId: animeId ?? this.animeId,
+      afterAnimeId: afterAnimeId ?? this.afterAnimeId,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (animeId.present) {
+      map['anime_id'] = Variable<int>(animeId.value);
+    }
+    if (afterAnimeId.present) {
+      map['after_anime_id'] = Variable<int>(afterAnimeId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NextSuggestionsCompanion(')
+          ..write('animeId: $animeId, ')
+          ..write('afterAnimeId: $afterAnimeId, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -7941,6 +8204,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $NoticesTable notices = $NoticesTable(this);
   late final $PartySessionsTable partySessions = $PartySessionsTable(this);
   late final $PartyPeopleTable partyPeople = $PartyPeopleTable(this);
+  late final $NextSuggestionsTable nextSuggestions = $NextSuggestionsTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7962,6 +8228,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     notices,
     partySessions,
     partyPeople,
+    nextSuggestions,
   ];
   @override
   DriftDatabaseOptions get options =>
@@ -13119,6 +13386,179 @@ typedef $$PartyPeopleTableProcessedTableManager =
       PartyPeopleData,
       PrefetchHooks Function()
     >;
+typedef $$NextSuggestionsTableCreateCompanionBuilder =
+    NextSuggestionsCompanion Function({
+      Value<int> animeId,
+      required int afterAnimeId,
+      required DateTime createdAt,
+    });
+typedef $$NextSuggestionsTableUpdateCompanionBuilder =
+    NextSuggestionsCompanion Function({
+      Value<int> animeId,
+      Value<int> afterAnimeId,
+      Value<DateTime> createdAt,
+    });
+
+class $$NextSuggestionsTableFilterComposer
+    extends Composer<_$AppDatabase, $NextSuggestionsTable> {
+  $$NextSuggestionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get animeId => $composableBuilder(
+    column: $table.animeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get afterAnimeId => $composableBuilder(
+    column: $table.afterAnimeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$NextSuggestionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $NextSuggestionsTable> {
+  $$NextSuggestionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get animeId => $composableBuilder(
+    column: $table.animeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get afterAnimeId => $composableBuilder(
+    column: $table.afterAnimeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$NextSuggestionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NextSuggestionsTable> {
+  $$NextSuggestionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get animeId =>
+      $composableBuilder(column: $table.animeId, builder: (column) => column);
+
+  GeneratedColumn<int> get afterAnimeId => $composableBuilder(
+    column: $table.afterAnimeId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$NextSuggestionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $NextSuggestionsTable,
+          NextSuggestion,
+          $$NextSuggestionsTableFilterComposer,
+          $$NextSuggestionsTableOrderingComposer,
+          $$NextSuggestionsTableAnnotationComposer,
+          $$NextSuggestionsTableCreateCompanionBuilder,
+          $$NextSuggestionsTableUpdateCompanionBuilder,
+          (
+            NextSuggestion,
+            BaseReferences<
+              _$AppDatabase,
+              $NextSuggestionsTable,
+              NextSuggestion
+            >,
+          ),
+          NextSuggestion,
+          PrefetchHooks Function()
+        > {
+  $$NextSuggestionsTableTableManager(
+    _$AppDatabase db,
+    $NextSuggestionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NextSuggestionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NextSuggestionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NextSuggestionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> animeId = const Value.absent(),
+                Value<int> afterAnimeId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => NextSuggestionsCompanion(
+                animeId: animeId,
+                afterAnimeId: afterAnimeId,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> animeId = const Value.absent(),
+                required int afterAnimeId,
+                required DateTime createdAt,
+              }) => NextSuggestionsCompanion.insert(
+                animeId: animeId,
+                afterAnimeId: afterAnimeId,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$NextSuggestionsTable, NextSuggestion>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $NextSuggestionsTable,
+                    NextSuggestion
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$NextSuggestionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $NextSuggestionsTable,
+      NextSuggestion,
+      $$NextSuggestionsTableFilterComposer,
+      $$NextSuggestionsTableOrderingComposer,
+      $$NextSuggestionsTableAnnotationComposer,
+      $$NextSuggestionsTableCreateCompanionBuilder,
+      $$NextSuggestionsTableUpdateCompanionBuilder,
+      (
+        NextSuggestion,
+        BaseReferences<_$AppDatabase, $NextSuggestionsTable, NextSuggestion>,
+      ),
+      NextSuggestion,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -13155,4 +13595,6 @@ class $AppDatabaseManager {
       $$PartySessionsTableTableManager(_db, _db.partySessions);
   $$PartyPeopleTableTableManager get partyPeople =>
       $$PartyPeopleTableTableManager(_db, _db.partyPeople);
+  $$NextSuggestionsTableTableManager get nextSuggestions =>
+      $$NextSuggestionsTableTableManager(_db, _db.nextSuggestions);
 }

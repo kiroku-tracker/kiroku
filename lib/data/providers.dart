@@ -5,6 +5,7 @@ import 'database/app_database.dart';
 import 'database/franchise_repository.dart';
 import 'database/franchise_rules.dart';
 import 'database/library_repository.dart';
+import 'database/next_suggestions_repository.dart';
 import 'database/notices_repository.dart';
 import 'database/party_history_repository.dart';
 import 'database/queue_repository.dart';
@@ -195,6 +196,14 @@ final queueRepositoryProvider = Provider<QueueRepository>(
 
 final activeQueuesProvider = StreamProvider<Map<String, ActiveQueue>>(
   (ref) => ref.watch(queueRepositoryProvider).watchActive(),
+);
+
+final nextSuggestionsRepositoryProvider = Provider<NextSuggestionsRepository>(
+  (ref) => NextSuggestionsRepository(ref.watch(databaseProvider)),
+);
+
+final nextSuggestionsProvider = StreamProvider<List<NextSuggestionItem>>(
+  (ref) => ref.watch(nextSuggestionsRepositoryProvider).watchAll(),
 );
 
 class AppPrefsNotifier extends AsyncNotifier<AppPrefs> {

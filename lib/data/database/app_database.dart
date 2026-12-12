@@ -256,6 +256,19 @@ class PartySessions extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Предложенные следующие части франшиз для блока «Продолжить просмотр».
+class NextSuggestions extends Table {
+  /// Предложенная часть.
+  IntColumn get animeId => integer()();
+
+  /// Досмотренная часть, после которой предложена.
+  IntColumn get afterAnimeId => integer()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {animeId};
+}
+
 /// Люди из совместного просмотра: постоянный номер их Kiroku и последнее
 /// имя.
 class PartyPeople extends Table {
@@ -285,6 +298,7 @@ class PartyPeople extends Table {
     Notices,
     PartySessions,
     PartyPeople,
+    NextSuggestions,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -293,7 +307,7 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => currentSchema;
 
-  static const currentSchema = 14;
+  static const currentSchema = 15;
 
   static const fileName = 'kiroku';
 
@@ -374,11 +388,46 @@ class AppDatabase extends _$AppDatabase {
           'WHERE alerts_on = 1 AND alert_mode IS NULL',
         );
       }
+      if (from < 15) {
+        await migrator.createTable(nextSuggestions);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
+      await _createSuggestionTriggers();
     },
   );
+
+  /// Предложение части снимается, как только её начали: отмечена серия,
+  /// сменён статус или часть добавлена в библиотеку.
+  Future<void> _createSuggestionTriggers() async {
+    await customStatement('''
+      CREATE TRIGGER IF NOT EXISTS next_suggestion_on_event
+      AFTER INSERT ON watch_events
+      BEGIN
+        DELETE FROM next_suggestions WHERE anime_id = (
+          SELECT e.anime_id FROM watch_cycles c
+          JOIN library_entries e ON e.id = c.entry_id
+          WHERE c.id = NEW.cycle_id
+        );
+      END
+    ''');
+    await customStatement('''
+      CREATE TRIGGER IF NOT EXISTS next_suggestion_on_status
+      AFTER UPDATE OF status ON library_entries
+      WHEN OLD.status IS NOT NEW.status
+      BEGIN
+        DELETE FROM next_suggestions WHERE anime_id = NEW.anime_id;
+      END
+    ''');
+    await customStatement('''
+      CREATE TRIGGER IF NOT EXISTS next_suggestion_on_add
+      AFTER INSERT ON library_entries
+      BEGIN
+        DELETE FROM next_suggestions WHERE anime_id = NEW.anime_id;
+      END
+    ''');
+  }
 
   /// Добавляет колонку, если её ещё нет: базу могла открыть старая версия
   /// Kiroku и вернуть прежний номер схемы.

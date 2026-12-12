@@ -1275,19 +1275,22 @@ class LibraryRepository {
     final entry = await (_db.select(
       _db.libraryEntries,
     )..where((row) => row.animeId.equals(animeId))).getSingleOrNull();
-    if (entry == null) return const _Snapshot(null, [], []);
+    final suggestion = await (_db.select(
+      _db.nextSuggestions,
+    )..where((row) => row.animeId.equals(animeId))).getSingleOrNull();
+    if (entry == null) return _Snapshot(null, const [], const [], suggestion);
     final cycles = await (_db.select(
       _db.watchCycles,
     )..where((row) => row.entryId.equals(entry.id))).get();
     final events = await (_db.select(
       _db.watchEvents,
     )..where((row) => row.cycleId.isIn(cycles.map((cycle) => cycle.id)))).get();
-    return _Snapshot(entry, cycles, events);
+    return _Snapshot(entry, cycles, events, suggestion);
   }
 
   /// Восстанавливает тайтл из снимка.
-  Future<void> _restore(int animeId, _Snapshot snapshot) {
-    return _db.transaction(() async {
+  Future<void> _restore(int animeId, _Snapshot snapshot) async {
+    await _db.transaction(() async {
       final current = await _snapshot(animeId);
       final keptCycles = {for (final cycle in snapshot.cycles) cycle.id};
       final keptEvents = {for (final event in snapshot.events) event.id};
@@ -1325,15 +1328,22 @@ class LibraryRepository {
         ]);
       });
     });
+    // Возврат статуса и серий снимает предложение: оно возвращается последним.
+    if (snapshot.suggestion case final suggestion?) {
+      await _db.into(_db.nextSuggestions).insertOnConflictUpdate(suggestion);
+    }
   }
 }
 
 class _Snapshot {
-  const _Snapshot(this.entry, this.cycles, this.events);
+  const _Snapshot(this.entry, this.cycles, this.events, this.suggestion);
 
   final LibraryEntry? entry;
   final List<WatchCycle> cycles;
   final List<WatchEvent> events;
+
+  /// Предложение этой части в блоке «Продолжить просмотр».
+  final NextSuggestion? suggestion;
 }
 
 final _random = Random.secure();

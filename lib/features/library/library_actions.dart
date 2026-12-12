@@ -8,6 +8,8 @@ import '../../data/database/status_action.dart';
 import '../../data/providers.dart';
 import '../../data/shikimori/anime_info.dart';
 
+import 'next_season.dart';
+
 /// Действия с библиотекой.
 
 Future<void> addToLibrary(
@@ -267,7 +269,19 @@ Future<({String note, Future<void> Function() undo})> _advanceQueue(
 }) async {
   if (!finished) return (note: '', undo: change.undo);
   final step = await ref.read(queueRepositoryProvider).onFinished(animeId);
-  if (step == null) return (note: '', undo: change.undo);
+  if (step == null) {
+    final next = await ref
+        .read(nextSeasonSuggesterProvider)
+        .afterFinished(animeId);
+    if (next == null) return (note: '', undo: change.undo);
+    return (
+      note: next.note,
+      undo: () async {
+        await next.undo();
+        await change.undo();
+      },
+    );
+  }
   return (
     note: step.finished
         ? ' · франшиза досмотрена по порядку'
