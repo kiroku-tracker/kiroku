@@ -71,6 +71,9 @@ class PosterCard extends StatefulWidget {
 }
 
 class _PosterCardState extends State<PosterCard> {
+  /// Как быстро значки уступают место сердечку: в такт его появлению.
+  static const _shift = Duration(milliseconds: 120);
+
   bool _hovered = false;
 
   @override
@@ -98,7 +101,9 @@ class _PosterCardState extends State<PosterCard> {
       :cover,
       :onFavorite,
     ) = widget;
-    final corner = onFavorite == null ? 0.0 : 32.0;
+    final heartVisible = onFavorite != null && (widget.favorite || _hovered);
+    // Место под сердечко, только пока оно видно: иначе значки у края.
+    final corner = heartVisible ? 32.0 : 0.0;
     return InteractiveCard(
       onTap: onTap,
       semanticLabel: 'Открыть: $title',
@@ -109,7 +114,8 @@ class _PosterCardState extends State<PosterCard> {
             children: [
               cover ?? Poster(url: posterUrl),
               if (posterBadge != null)
-                Positioned(
+                AnimatedPositioned(
+                  duration: _shift,
                   top: 8,
                   left: 8,
                   right: (posterBadgeEnd == null ? 8 : 48) + corner,
@@ -119,7 +125,12 @@ class _PosterCardState extends State<PosterCard> {
                   ),
                 ),
               if (posterBadgeEnd != null)
-                Positioned(top: 8, right: 8 + corner, child: posterBadgeEnd),
+                AnimatedPositioned(
+                  duration: _shift,
+                  top: 8,
+                  right: 8 + corner,
+                  child: posterBadgeEnd,
+                ),
               if (onFavorite != null)
                 Positioned(
                   top: 6,
