@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -25,12 +27,20 @@ class ShikimoriException implements Exception {
 
 /// Запросы к Shikimori.
 class ShikimoriClient {
-  ShikimoriClient({http.Client? httpClient, RateLimiter? rateLimiter})
-    : _http = httpClient ?? http.Client(),
-      _limiter = rateLimiter ?? RateLimiter();
+  ShikimoriClient({
+    http.Client? httpClient,
+    RateLimiter? rateLimiter,
+    this._sites = mirrors,
+    this._headStart = const Duration(seconds: 3),
+  }) : _http = httpClient ?? http.Client(),
+       _limiter = rateLimiter ?? RateLimiter();
 
-  static const siteUrl = 'https://shikimori.io';
-  static final _graphqlUrl = Uri.parse('$siteUrl/api/graphql');
+  /// Адреса сайта по порядку предпочтения. Shikimori блокируют в разных
+  /// странах по-разному, поэтому рабочий адрес выбирается на ходу.
+  static const mirrors = ['https://shikimori.io', 'https://shiki-mori.com'];
+
+  /// Адрес, который ответил последним.
+  static String siteUrl = mirrors.first;
 
   static const _userAgent = 'Kiroku';
   static const _timeout = Duration(seconds: 15);
@@ -53,6 +63,16 @@ class ShikimoriClient {
 
   final http.Client _http;
   final RateLimiter _limiter;
+  final List<String> _sites;
+
+  /// Сколько ждать первый адрес, прежде чем спрашивать следующие.
+  final Duration _headStart;
+
+  /// Рабочий адрес уже найден.
+  bool _chosen = false;
+
+  /// Идёт выбор адреса: остальные запросы ждут его.
+  Future<void>? _choosing;
 
   /// Страница тайтла на Shikimori.
   static Uri animePage(int id) => Uri.parse('$siteUrl/animes/$id');
@@ -171,13 +191,11 @@ class ShikimoriClient {
 
   /// Похожие тайтлы по мнению Shikimori, номерами.
   Future<List<int>> similarIds(int id) async {
-    final response = await _limiter.run(
-      () => _http
-          .get(
-            Uri.parse('$siteUrl/api/animes/$id/similar'),
-            headers: {'User-Agent': _userAgent},
-          )
-          .timeout(_timeout),
+    final response = await _send(
+      (site) => _http.get(
+        Uri.parse('$site/api/animes/$id/similar'),
+        headers: {'User-Agent': _userAgent},
+      ),
     );
     if (response.statusCode != 200) {
       throw ShikimoriException(
@@ -196,14 +214,12 @@ class ShikimoriClient {
   Future<ShikimoriUser?> findUser(String input) async {
     final nickname = nicknameOf(input);
     if (nickname.isEmpty) return null;
-    final response = await _limiter.run(
-      () => _http
-          .get(
-            Uri.parse('$siteUrl/api/users/${Uri.encodeComponent(nickname)}')
-                .replace(queryParameters: {'is_nickname': '1'}),
-            headers: {'User-Agent': _userAgent},
-          )
-          .timeout(_timeout),
+    final response = await _send(
+      (site) => _http.get(
+        Uri.parse('$site/api/users/${Uri.encodeComponent(nickname)}')
+            .replace(queryParameters: {'is_nickname': '1'}),
+        headers: {'User-Agent': _userAgent},
+      ),
     );
     if (response.statusCode == 404) return null;
     if (response.statusCode != 200) {
@@ -268,17 +284,12 @@ class ShikimoriClient {
     Map<String, dynamic> variables, {
     bool retried = false,
   }) async {
-    final response = await _limiter.run(
-      () => _http
-          .post(
-            _graphqlUrl,
-            headers: {
-              'Content-Type': 'application/json',
-              'User-Agent': _userAgent,
-            },
-            body: jsonEncode({'query': query, 'variables': variables}),
-          )
-          .timeout(_timeout),
+    final response = await _send(
+      (site) => _http.post(
+        Uri.parse('$site/api/graphql'),
+        headers: {'Content-Type': 'application/json', 'User-Agent': _userAgent},
+        body: jsonEncode({'query': query, 'variables': variables}),
+      ),
     );
 
     if (response.statusCode == 429 && !retried) {
@@ -302,4 +313,111 @@ class ShikimoriClient {
     }
     return (payload['data'] as Map<String, dynamic>?) ?? const {};
   }
+
+  /// Запрос к рабочему адресу. Если его ещё нет или он перестал
+  /// отвечать, адрес выбирается заново.
+  Future<http.Response> _send(
+    Future<http.Response> Function(String site) request,
+  ) async {
+    while (_choosing != null) {
+      await _choosing;
+    }
+    if (_chosen) {
+      final site = siteUrl;
+      try {
+        return await _limiter.run(() => request(site).timeout(_timeout));
+      } on Exception catch (error) {
+        if (!_unreachable(error)) rethrow;
+        // Пока шёл запрос, адрес мог смениться: тогда он уже рабочий.
+        if (siteUrl == site && _choosing == null) _chosen = false;
+      }
+      while (_choosing != null) {
+        await _choosing;
+      }
+      if (_chosen) {
+        return _limiter.run(() => request(siteUrl).timeout(_timeout));
+      }
+    }
+    final done = Completer<void>();
+    _choosing = done.future;
+    try {
+      return await _limiter.run(() => _firstAnswer(request));
+    } finally {
+      if (_choosing == done.future) _choosing = null;
+      done.complete();
+    }
+  }
+
+  /// Ответ первого адреса, который отозвался. Первому адресу даётся фора
+  /// [_headStart]: следующие спрашиваются, только если он молчит или
+  /// недоступен.
+  Future<http.Response> _firstAnswer(
+    Future<http.Response> Function(String site) request,
+  ) {
+    final result = Completer<http.Response>();
+    var started = 0;
+    var finished = 0;
+    http.Response? lastResponse;
+    Object? lastError;
+    StackTrace? lastStack;
+    late final void Function(String site) start;
+
+    void finishIfLast() {
+      if (result.isCompleted || ++finished < _sites.length) return;
+      if (lastResponse case final response?) {
+        result.complete(response);
+      } else {
+        result.completeError(lastError!, lastStack);
+      }
+    }
+
+    void startRest() {
+      while (started < _sites.length) {
+        start(_sites[started++]);
+      }
+    }
+
+    start = (site) {
+      request(site)
+          .timeout(_timeout)
+          .then(
+            (response) {
+              if (result.isCompleted) return;
+              if (_answered(response)) {
+                siteUrl = site;
+                _chosen = true;
+                result.complete(response);
+                return;
+              }
+              lastResponse = response;
+              startRest();
+              finishIfLast();
+            },
+            onError: (Object error, StackTrace stack) {
+              if (result.isCompleted) return;
+              lastError = error;
+              lastStack = stack;
+              startRest();
+              finishIfLast();
+            },
+          );
+    };
+
+    start(_sites[started++]);
+    final rest = Timer(_headStart, startRest);
+    return result.future.whenComplete(rest.cancel);
+  }
+
+  /// Сайт ответил сам, а не сбой сети или его защиты.
+  static bool _answered(http.Response response) =>
+      response.statusCode < 300 ||
+      response.statusCode == 404 ||
+      response.statusCode == 429;
+
+  /// Адрес недоступен: соединение оборвалось или ответ не пришёл вовремя.
+  static bool _unreachable(Object error) =>
+      error is TimeoutException ||
+      error is SocketException ||
+      error is TlsException ||
+      error is http.ClientException;
 }

@@ -91,4 +91,121 @@ void main() {
       greaterThanOrEqualTo(190),
     );
   });
+
+  group('выбор адреса', () {
+    const sites = ['https://a.test', 'https://b.test'];
+    final answer = jsonEncode({
+      'data': {'animes': <Object>[]},
+    });
+
+    setUp(() => ShikimoriClient.siteUrl = sites.first);
+
+    ShikimoriClient clientFor(
+      Future<http.Response> Function(http.Request request) handler,
+    ) => ShikimoriClient(
+      rateLimiter: RateLimiter(interval: Duration.zero),
+      sites: sites,
+      headStart: const Duration(milliseconds: 50),
+      httpClient: MockClient(handler),
+    );
+
+    test('первый адрес отвечает: второй не спрашивается', () async {
+      final hosts = <String>[];
+      final client = clientFor((request) async {
+        hosts.add(request.url.host);
+        return http.Response(answer, 200);
+      });
+
+      await client.searchAnimes('x');
+      await client.searchAnimes('y');
+
+      expect(hosts, ['a.test', 'a.test']);
+      expect(ShikimoriClient.siteUrl, 'https://a.test');
+    });
+
+    test('первый недоступен: дальше запросы идут на второй', () async {
+      final hosts = <String>[];
+      final client = clientFor((request) async {
+        hosts.add(request.url.host);
+        if (request.url.host == 'a.test') {
+          throw http.ClientException('Connection reset', request.url);
+        }
+        return http.Response(answer, 200);
+      });
+
+      await client.searchAnimes('x');
+      await client.searchAnimes('y');
+
+      expect(hosts, ['a.test', 'b.test', 'b.test']);
+      expect(ShikimoriClient.siteUrl, 'https://b.test');
+      expect(
+        ShikimoriClient.animePage(1).toString(),
+        'https://b.test/animes/1',
+      );
+    });
+
+    test('первый молчит: отвечает второй, не дожидаясь первого', () async {
+      final hosts = <String>[];
+      final client = clientFor((request) async {
+        hosts.add(request.url.host);
+        if (request.url.host == 'a.test') {
+          await Future<void>.delayed(const Duration(seconds: 1));
+        }
+        return http.Response(answer, 200);
+      });
+
+      final watch = Stopwatch()..start();
+      await client.searchAnimes('x');
+
+      expect(watch.elapsedMilliseconds, lessThan(900));
+      expect(ShikimoriClient.siteUrl, 'https://b.test');
+    });
+
+    test('выбранный адрес перестал отвечать: выбор заново', () async {
+      final hosts = <String>[];
+      var aDown = false;
+      final client = clientFor((request) async {
+        hosts.add(request.url.host);
+        if (request.url.host == 'a.test' && aDown) {
+          throw http.ClientException('Connection reset', request.url);
+        }
+        return http.Response(answer, 200);
+      });
+
+      await client.searchAnimes('x');
+      aDown = true;
+      await client.searchAnimes('y');
+
+      expect(hosts, ['a.test', 'a.test', 'a.test', 'b.test']);
+      expect(ShikimoriClient.siteUrl, 'https://b.test');
+    });
+
+    test('все адреса недоступны: ошибка', () async {
+      final client = clientFor(
+        (request) async =>
+            throw http.ClientException('Connection reset', request.url),
+      );
+
+      expect(client.searchAnimes('x'), throwsA(isA<http.ClientException>()));
+    });
+
+    test('одновременные запросы ждут один выбор', () async {
+      final hosts = <String>[];
+      final client = clientFor((request) async {
+        hosts.add(request.url.host);
+        if (request.url.host == 'a.test') {
+          throw http.ClientException('Connection reset', request.url);
+        }
+        return http.Response(answer, 200);
+      });
+
+      await Future.wait([
+        client.searchAnimes('x'),
+        client.searchAnimes('y'),
+        client.searchAnimes('z'),
+      ]);
+
+      expect(hosts, ['a.test', 'b.test', 'b.test', 'b.test']);
+    });
+  });
 }
